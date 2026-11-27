@@ -102,12 +102,15 @@ struct SettingsView: View {
                     numberField("Protein", value: $goals.protein, unit: "g")
                     numberField("Carbs", value: $goals.carbs, unit: "g")
                     numberField("Fat", value: $goals.fat, unit: "g")
+                    Stepper("Sleep: \(goals.sleepHours.formatted(.number.precision(.fractionLength(0...1)))) h",
+                            value: $goals.sleepHours, in: 4...12, step: 0.5)
                 } header: {
                     Text("Daily goals")
                 } footer: {
                     let diff = goals.caloriesFromMacros - goals.calories
                     Text("\(goals.calorieMode.explanation) Your macros add up to \(goals.caloriesFromMacros.kcalText) kcal" +
-                         (abs(diff) > 100 ? " (\(diff > 0 ? "+" : "")\(diff.kcalText) vs. your calorie goal)." : "."))
+                         (abs(diff) > 100 ? " (\(diff > 0 ? "+" : "")\(diff.kcalText) vs. your calorie goal)." : ".") +
+                         " Sleep is read from Apple Health.")
                 }
 
                 Section {

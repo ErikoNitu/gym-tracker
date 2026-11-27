@@ -10,6 +10,14 @@ struct DayDetailView: View {
     @Query private var workouts: [WorkoutEntry]
 
     @State private var editor: EditorSheet?
+    @State private var sleep: SleepLoadState = .loading
+
+    enum SleepLoadState: Equatable {
+        case loading
+        case unavailable
+        case noData
+        case loaded(SleepSummary)
+    }
 
     enum EditorSheet: Identifiable {
         case newFood
@@ -50,6 +58,8 @@ struct DayDetailView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+
+            sleepSection
 
             Section {
                 if workouts.isEmpty {
@@ -121,6 +131,8 @@ struct DayDetailView: View {
                 }
             }
         }
+        .task(id: day) { await loadSleep() }
+        .refreshable { await loadSleep() }
         .sheet(item: $editor) { sheet in
             switch sheet {
             case .newFood: FoodEditorView(food: nil, day: day)
@@ -128,6 +140,62 @@ struct DayDetailView: View {
             case .newWorkout: WorkoutEditorView(workout: nil, day: day)
             case .editWorkout(let workout): WorkoutEditorView(workout: workout, day: day)
             }
+        }
+    }
+
+    // MARK: - Sleep
+
+    @ViewBuilder
+    private var sleepSection: some View {
+        Section {
+            switch sleep {
+            case .loading:
+                HStack {
+                    Text("Reading Apple Health…").foregroundStyle(.secondary)
+                    Spacer()
+                    ProgressView()
+                }
+            case .unavailable:
+                Label("Apple Health isn't available on this device.", systemImage: "heart.slash")
+                    .foregroundStyle(.secondary)
+            case .noData:
+                VStack(alignment: .leading, spacing: 4) {
+                    Label("No sleep recorded", systemImage: "moon.zzz")
+                        .foregroundStyle(.secondary)
+                    Text("Sleep comes from Apple Health. If you track sleep, check that Calorie Coach can read it in Settings › Health › Data Access & Devices.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            case .loaded(let summary):
+                SleepRow(summary: summary, goalHours: goals.sleepHours)
+            }
+        } header: {
+            HStack {
+                Text("Sleep")
+                Spacer()
+                if case .loaded(let summary) = sleep, summary.hours >= goals.sleepHours {
+                    Label("Sleep goal hit", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                        .textCase(nil)
+                }
+            }
+        }
+    }
+
+    private func loadSleep() async {
+        guard SleepService.isAvailable else {
+            sleep = .unavailable
+            return
+        }
+        do {
+            try await SleepService.requestAuthorization()
+            if let summary = try await SleepService.sleep(for: day) {
+                sleep = .loaded(summary)
+            } else {
+                sleep = .noData
+            }
+        } catch {
+            sleep = .noData
         }
     }
 
@@ -174,6 +242,38 @@ struct FoodRow: View {
                 .foregroundStyle(.secondary)
         }
         .contentShape(.rect)
+    }
+}
+
+struct SleepRow: View {
+    let summary: SleepSummary
+    let goalHours: Double
+
+    private var progress: Double { goalHours > 0 ? min(summary.hours / goalHours, 1) : 0 }
+    private var isGoalHit: Bool { summary.hours >= goalHours }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Label(summary.duration.hoursMinutesText, systemImage: "bed.double.fill")
+                    .font(.headline)
+                if summary.isInBedOnly {
+                    Text("in bed")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Text("goal \(goalHours.formatted(.number.precision(.fractionLength(0...1)))) h")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            ProgressView(value: progress)
+                .tint(isGoalHit ? .green : .indigo)
+            Text("\(summary.start.formatted(date: .omitted, time: .shortened)) – \(summary.end.formatted(date: .omitted, time: .shortened))")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 4)
     }
 }
 

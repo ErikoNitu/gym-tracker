@@ -78,6 +78,7 @@ final class GoalStore {
         static let tolerance = "goal.tolerance"
         static let gymSessions = "goal.gymSessions"
         static let calorieDays = "goal.calorieDays"
+        static let sleepHours = "goal.sleepHours"
         static let model = "coach.model"
         static let effort = "coach.effort"
     }
@@ -93,6 +94,8 @@ final class GoalStore {
     var tolerancePercent: Double { didSet { defaults.set(tolerancePercent, forKey: Key.tolerance) } }
     var gymSessionsPerWeek: Int { didSet { defaults.set(gymSessionsPerWeek, forKey: Key.gymSessions) } }
     var calorieDaysPerWeek: Int { didSet { defaults.set(calorieDaysPerWeek, forKey: Key.calorieDays) } }
+    /// Nightly sleep goal in hours, compared against Apple Health sleep data.
+    var sleepHours: Double { didSet { defaults.set(sleepHours, forKey: Key.sleepHours) } }
     var model: CoachModel { didSet { defaults.set(model.rawValue, forKey: Key.model) } }
     var effort: ResponseEffort { didSet { defaults.set(effort.rawValue, forKey: Key.effort) } }
 
@@ -106,6 +109,7 @@ final class GoalStore {
         tolerancePercent = d.object(forKey: Key.tolerance) as? Double ?? 10
         gymSessionsPerWeek = d.object(forKey: Key.gymSessions) as? Int ?? 3
         calorieDaysPerWeek = d.object(forKey: Key.calorieDays) as? Int ?? 5
+        sleepHours = d.object(forKey: Key.sleepHours) as? Double ?? 8
         model = CoachModel(rawValue: d.string(forKey: Key.model) ?? "") ?? .opus
         effort = ResponseEffort(rawValue: d.string(forKey: Key.effort) ?? "") ?? .low
     }
