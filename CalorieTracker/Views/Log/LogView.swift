@@ -13,6 +13,7 @@ struct LogView: View {
     @State private var expandedDays: Set<Date> = [Date.now.startOfDay]
     @State private var path = NavigationPath()
     @State private var showSettings = false
+    @State private var sleepByDay: [Date: SleepSummary] = [:]
 
     var body: some View {
         let index = LogIndex(foods: foods, workouts: workouts)
@@ -28,7 +29,7 @@ struct LogView: View {
                 }
 
                 ForEach(weekStarts, id: \.self) { start in
-                    let summary = WeekSummary(start: start, index: index, goals: goals)
+                    let summary = WeekSummary(start: start, index: index, goals: goals, sleep: sleepByDay)
                     Section {
                         NavigationLink(value: WeekRoute(start: start)) {
                             WeekSummaryCard(summary: summary)
@@ -61,9 +62,20 @@ struct LogView: View {
                 WeekSummaryView(start: route.start)
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
+            .task(id: month) { await loadSleep() }
+            .refreshable { await loadSleep() }
         }
     }
 
+    /// Loads Apple Health sleep for every week shown for the current month.
+    private func loadSleep() async {
+        guard let first = weekStarts.last, let last = weekStarts.first else { return }
+        let days = Calendar.app.dateComponents([.day], from: first, to: last.adding(days: 7)).day ?? 0
+        try? await SleepService.requestAuthorization()
+        if let sleep = try? await SleepService.sleepByDay(from: first, days: days) {
+            sleepByDay = sleep
+        }
+    }
 
     // MARK: - Month header
 

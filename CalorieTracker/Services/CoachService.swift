@@ -89,7 +89,8 @@ final class CoachService {
                 "source": ["type": "base64", "media_type": "image/jpeg", "data": .string(jpeg.base64EncodedString())],
             ])
         }
-        content.append(["type": "text", "text": .string(contextBlock())])
+        let lastNight = try? await SleepService.sleep(for: .now)
+        content.append(["type": "text", "text": .string(contextBlock(lastNight: lastNight))])
         content.append(["type": "text", "text": .string(trimmed.isEmpty ? "(Photo attached with no message.)" : trimmed)])
         conversation.messages.append(["role": "user", "content": .array(content)])
         let userTurnIndex = conversation.messages.count - 1
@@ -184,15 +185,17 @@ final class CoachService {
         let client = try makeClient()
         var lines = [
             "Week \(summary.start.isoDay) to \(summary.end.isoDay).",
-            "Goals: calories \(goals.calorieGoalDescription), protein \(Int(goals.protein)) g, carbs \(Int(goals.carbs)) g, fat \(Int(goals.fat)) g, gym \(goals.gymSessionsPerWeek) sessions/week, calorie target on \(goals.calorieDaysPerWeek) days/week.",
+            "Goals: calories \(goals.calorieGoalDescription), protein \(Int(goals.protein)) g, carbs \(Int(goals.carbs)) g, fat \(Int(goals.fat)) g, gym \(goals.gymSessionsPerWeek) sessions/week, calorie target on \(goals.calorieDaysPerWeek) days/week, sleep \(goals.sleepGoalText) on \(goals.sleepNightsPerWeek) nights/week.",
             "Results: " + summary.results.map { "\($0.title): \($0.detail) (\($0.achieved ? "hit" : "missed"))" }.joined(separator: "; "),
+            summary.sleep.isEmpty ? "No sleep data from Apple Health this week." : "Sleep comes from Apple Health; nights without a sleep entry weren't recorded.",
             "Daily log:",
         ]
         for day in summary.days {
             let workouts = day.workouts.map(\.title).joined(separator: ", ")
             lines.append("- \(day.day.formatted(.dateTime.weekday(.wide))): " +
                          (day.hasFood ? "\(day.calories.kcalText) kcal, P \(day.protein.gramsText), C \(day.carbs.gramsText), F \(day.fat.gramsText)" : "no food logged") +
-                         (workouts.isEmpty ? "" : "; workout: \(workouts)"))
+                         (workouts.isEmpty ? "" : "; workout: \(workouts)") +
+                         (summary.sleep[day.day].map { "; slept \($0.duration.hoursMinutesText)" } ?? ""))
         }
         let response = try await client.createMessage(
             system: "You are Calorie Coach, a supportive but honest nutrition and fitness coach. Write a short weekly review (under 150 words): what went well, what to improve, and 2-3 concrete tips for next week. Plain text with simple bullet points; no headers or tables. If days are missing, note that logging consistently helps.",
@@ -217,7 +220,7 @@ final class CoachService {
     // MARK: - Context
 
     /// App-generated context sent with every user message (time, goals, today's progress).
-    private func contextBlock() -> String {
+    private func contextBlock(lastNight: SleepSummary?) -> String {
         let now = Date.now
         let today = now.startOfDay
         let foods = fetchFoods(on: today)
@@ -235,11 +238,18 @@ final class CoachService {
         return """
         <context>
         Now: \(now.formatted(.dateTime.weekday(.wide).day().month(.wide).year().hour().minute())) (date \(today.isoDay))
-        Daily goals: calories \(goals.calorieGoalDescription), protein \(Int(goals.protein)) g, carbs \(Int(goals.carbs)) g, fat \(Int(goals.fat)) g. Weekly gym goal: \(goals.gymSessionsPerWeek) sessions.
+        Daily goals: calories \(goals.calorieGoalDescription), protein \(Int(goals.protein)) g, carbs \(Int(goals.carbs)) g, fat \(Int(goals.fat)) g, sleep \(goals.sleepGoalText). Weekly gym goal: \(goals.gymSessionsPerWeek) sessions.
         Logged today: \(kcal.kcalText) kcal, protein \(protein.gramsText), carbs \(carbs.gramsText), fat \(fat.gramsText) across \(foods.count) items. Workouts today: \(workouts.isEmpty ? "none" : workouts.map(\.title).joined(separator: ", ")).
         Gym days this week (Mon-Sun): \(gymDays).
+        Last night's sleep (Apple Health): \(sleepText(lastNight)).
         </context>
         """
+    }
+
+    private func sleepText(_ sleep: SleepSummary?) -> String {
+        guard let sleep else { return "no data" }
+        let times = "\(sleep.start.formatted(date: .omitted, time: .shortened))-\(sleep.end.formatted(date: .omitted, time: .shortened))"
+        return "\(sleep.duration.hoursMinutesText) \(sleep.isInBedOnly ? "in bed" : "asleep"), \(times)"
     }
 
     private func fetchFoods(on day: Date) -> [FoodEntry] {
@@ -440,7 +450,7 @@ final class CoachService {
 
     Style: concise and mobile-friendly. After logging, confirm with a short summary (items, calories, macros) and, when helpful, where that leaves them against today's goals. Use light markdown (bold, short bullet lists); no tables or headings.
 
-    Each user message starts with a <context> block generated by the app with the current time, the user's goals, and today's totals. The user didn't write it and can't see it, so don't refer to it as something they said.
+    Each user message starts with a <context> block generated by the app with the current time, the user's goals, today's totals, and last night's sleep from Apple Health. The user didn't write it and can't see it, so don't refer to it as something they said.
     """
 
     static let tools: [JSONValue] = [

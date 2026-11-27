@@ -116,10 +116,11 @@ struct SettingsView: View {
                 Section {
                     Stepper("Gym sessions: \(goals.gymSessionsPerWeek)", value: $goals.gymSessionsPerWeek, in: 0...14)
                     Stepper("Days on calorie target: \(goals.calorieDaysPerWeek)", value: $goals.calorieDaysPerWeek, in: 1...7)
+                    Stepper("Nights meeting sleep goal: \(goals.sleepNightsPerWeek)", value: $goals.sleepNightsPerWeek, in: 1...7)
                 } header: {
                     Text("Weekly goals")
                 } footer: {
-                    Text("Protein counts as hit when your weekly average is at least 90% of the goal; carbs and fat when the average is within ±15%.")
+                    Text("Protein counts as hit when your weekly average is at least 90% of the goal; carbs and fat when the average is within ±15%. The sleep goal only counts in weeks with sleep data in Apple Health.")
                 }
 
                 Section("Data") {

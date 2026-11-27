@@ -120,6 +120,8 @@ struct GoalResult: Identifiable {
 struct WeekSummary {
     let start: Date
     let days: [DaySummary]
+    /// Sleep from Apple Health for nights in this week, keyed by start-of-day.
+    let sleep: [Date: SleepSummary]
     let results: [GoalResult]
 
     var end: Date { start.adding(days: 6) }
@@ -140,6 +142,10 @@ struct WeekSummary {
     var averageProtein: Double { average(\.protein) }
     var averageCarbs: Double { average(\.carbs) }
     var averageFat: Double { average(\.fat) }
+    /// Average over nights that have sleep data; nil when there are none.
+    var averageSleep: TimeInterval? {
+        sleep.isEmpty ? nil : sleep.values.reduce(0) { $0 + $1.duration } / Double(sleep.count)
+    }
 
     var title: String {
         if isCurrentWeek { return "This week" }
@@ -151,10 +157,12 @@ struct WeekSummary {
         "\(start.formatted(.dateTime.month(.abbreviated).day())) – \(end.formatted(.dateTime.month(.abbreviated).day()))"
     }
 
-    init(start: Date, index: LogIndex, goals: GoalStore) {
+    init(start: Date, index: LogIndex, goals: GoalStore, sleep allSleep: [Date: SleepSummary] = [:]) {
         self.start = start.startOfWeek
         let days = (0..<7).map { index.summary(for: start.startOfWeek.adding(days: $0)) }
         self.days = days
+        let sleep = allSleep.filter { day, _ in days.contains { $0.day == day } }
+        self.sleep = sleep
 
         let logged = days.filter(\.hasFood)
         func avg(_ value: (DaySummary) -> Double) -> Double {
@@ -170,7 +178,7 @@ struct WeekSummary {
         let fat = avg(\.fat)
         let gym = days.filter(\.wentToGym).count
 
-        results = [
+        var results = [
             GoalResult(id: "calories", title: "Calories", icon: "flame.fill",
                        detail: "\(daysOnTarget)/\(goals.calorieDaysPerWeek) days on target",
                        achieved: daysOnTarget >= goals.calorieDaysPerWeek),
@@ -187,5 +195,14 @@ struct WeekSummary {
                        detail: "\(gym)/\(goals.gymSessionsPerWeek) sessions",
                        achieved: gym >= goals.gymSessionsPerWeek),
         ]
+        // Only judge sleep when Health has data for the week, so people who don't
+        // track sleep aren't marked as missing a goal.
+        if !sleep.isEmpty {
+            let goodNights = sleep.values.filter { $0.hours >= goals.sleepHours }.count
+            results.append(GoalResult(id: "sleep", title: "Sleep", icon: "bed.double.fill",
+                                      detail: "\(goodNights)/\(goals.sleepNightsPerWeek) nights ≥ \(goals.sleepGoalText)",
+                                      achieved: goodNights >= goals.sleepNightsPerWeek))
+        }
+        self.results = results
     }
 }

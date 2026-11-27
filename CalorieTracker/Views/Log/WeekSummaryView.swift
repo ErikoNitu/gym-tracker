@@ -13,6 +13,7 @@ struct WeekSummaryView: View {
     @State private var review: String?
     @State private var reviewError: String?
     @State private var isLoadingReview = false
+    @State private var sleepByDay: [Date: SleepSummary] = [:]
 
     init(start: Date) {
         let weekStart = start.startOfWeek
@@ -23,7 +24,7 @@ struct WeekSummaryView: View {
     }
 
     var body: some View {
-        let summary = WeekSummary(start: start, index: LogIndex(foods: foods, workouts: workouts), goals: goals)
+        let summary = WeekSummary(start: start, index: LogIndex(foods: foods, workouts: workouts), goals: goals, sleep: sleepByDay)
 
         List {
             Section {
@@ -91,6 +92,31 @@ struct WeekSummaryView: View {
                 averageRow("Fat", summary.averageFat.gramsText, goal: goals.fat.gramsText)
             }
 
+            Section {
+                if summary.sleep.isEmpty {
+                    Text("No sleep data in Apple Health for this week").foregroundStyle(.secondary)
+                } else {
+                    ForEach(summary.days.map(\.day), id: \.self) { day in
+                        if let night = summary.sleep[day] {
+                            NavigationLink(value: DayRoute(day: day)) {
+                                HStack {
+                                    Text(day.formatted(.dateTime.weekday(.wide)))
+                                    Spacer()
+                                    Text(night.duration.hoursMinutesText).monospacedDigit()
+                                    Image(systemName: night.hours >= goals.sleepHours ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(night.hours >= goals.sleepHours ? .green : .secondary)
+                                }
+                            }
+                        }
+                    }
+                }
+            } header: {
+                Text("Sleep")
+            } footer: {
+                if let average = summary.averageSleep {
+                    Text("Average \(average.hoursMinutesText) per night · goal \(goals.sleepGoalText)")
+                }
+            }
 
             Section("Gym") {
                 ForEach(summary.days.filter(\.wentToGym), id: \.day) { day in
@@ -137,6 +163,8 @@ struct WeekSummaryView: View {
         }
         .navigationTitle(summary.title)
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: start) { await loadSleep() }
+        .refreshable { await loadSleep() }
     }
 
     private func headline(for summary: WeekSummary) -> String {
@@ -152,6 +180,13 @@ struct WeekSummaryView: View {
             Spacer()
             Text(value).monospacedDigit()
             Text("/ \(goal)").foregroundStyle(.secondary).monospacedDigit()
+        }
+    }
+
+    private func loadSleep() async {
+        try? await SleepService.requestAuthorization()
+        if let sleep = try? await SleepService.sleepByDay(from: start, days: 7) {
+            sleepByDay = sleep
         }
     }
 

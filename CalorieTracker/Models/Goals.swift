@@ -79,6 +79,7 @@ final class GoalStore {
         static let gymSessions = "goal.gymSessions"
         static let calorieDays = "goal.calorieDays"
         static let sleepHours = "goal.sleepHours"
+        static let sleepNights = "goal.sleepNights"
         static let model = "coach.model"
         static let effort = "coach.effort"
     }
@@ -96,6 +97,7 @@ final class GoalStore {
     var calorieDaysPerWeek: Int { didSet { defaults.set(calorieDaysPerWeek, forKey: Key.calorieDays) } }
     /// Nightly sleep goal in hours, compared against Apple Health sleep data.
     var sleepHours: Double { didSet { defaults.set(sleepHours, forKey: Key.sleepHours) } }
+    var sleepNightsPerWeek: Int { didSet { defaults.set(sleepNightsPerWeek, forKey: Key.sleepNights) } }
     var model: CoachModel { didSet { defaults.set(model.rawValue, forKey: Key.model) } }
     var effort: ResponseEffort { didSet { defaults.set(effort.rawValue, forKey: Key.effort) } }
 
@@ -110,6 +112,7 @@ final class GoalStore {
         gymSessionsPerWeek = d.object(forKey: Key.gymSessions) as? Int ?? 3
         calorieDaysPerWeek = d.object(forKey: Key.calorieDays) as? Int ?? 5
         sleepHours = d.object(forKey: Key.sleepHours) as? Double ?? 8
+        sleepNightsPerWeek = d.object(forKey: Key.sleepNights) as? Int ?? 5
         model = CoachModel(rawValue: d.string(forKey: Key.model) ?? "") ?? .opus
         effort = ResponseEffort(rawValue: d.string(forKey: Key.effort) ?? "") ?? .low
     }
@@ -125,6 +128,8 @@ final class GoalStore {
         case .target: return abs(kcal - calories) <= calories * tolerancePercent / 100
         }
     }
+
+    var sleepGoalText: String { "\(sleepHours.formatted(.number.precision(.fractionLength(0...1)))) h" }
 
     var calorieGoalDescription: String {
         let kcal = Int(calories)
