@@ -26,12 +26,15 @@ struct CalorieTrackerApp: App {
 }
 
 struct RootView: View {
-    enum AppTab: Hashable { case log }
+    enum AppTab: Hashable { case coach, log }
 
-    @State private var selectedTab: AppTab = .log
+    @State private var selectedTab: AppTab = .coach
 
     var body: some View {
         TabView(selection: $selectedTab) {
+            Tab("Coach", systemImage: "bubble.left.and.text.bubble.right.fill", value: AppTab.coach) {
+                ChatView()
+            }
             Tab("Log", systemImage: "calendar", value: AppTab.log) {
                 LogView()
             }
